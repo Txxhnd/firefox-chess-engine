@@ -256,6 +256,9 @@ The same two scripts run locally and in the Colab notebooks. They need `pip inst
   - About 400 positions/s on 8 cores, so 2M positions take about 80 minutes.
 - **`colab_train.ipynb`** (GPU runtime):
   - Trains 64-, 128- and 256-wide networks on all chunks plus the v8 data.
+- **`colab_match.ipynb`** (CPU runtime, High-RAM):
+  - Clones this repo, builds the engine and plays every net in `nets/` against the embedded net (`tools/run_matches.py`).
+  - Results are appended to `match_results.txt` on Drive. Speed must still be checked on the target machine with `bench`.
 
 ### Installing a candidate network
 
@@ -295,6 +298,7 @@ All binaries are in `engine/src/bin/`. Run them with `cargo run --release --mani
 | `sf_audit.py` | Stockfish ACPL and mistake report for a `sim_stockfish` log |
 | `colab_label.py` | Resumable Stockfish labeller: playouts from the openings, or a given FEN list |
 | `train_nnue_torch.py` | NNUE trainer (GPU or CPU), any hidden width |
+| `run_matches.py` | Plays candidate nets against a baseline with `selfplay`, building an engine per hidden width |
 | `make_notebooks.py` | Rebuilds the notebooks from the scripts |
 | `build_variant.sh` | Builds `uci`/`bench`/`evalfit` with a different embedded network |
 

@@ -100,8 +100,39 @@ EPOCHS = 40"""),
     ], gpu=True)
 
 
+def match_nb():
+    return notebook([
+        md(f"""# 3) Test candidate nets with self-play matches (CPU runtime)
+
+**Runtime -> Change runtime type -> CPU** with **High-RAM** (more cores = faster matches).
+
+Clones the engine from GitHub, builds it, and plays every net in `{DRIVE}/nets` (or the ones you list) against
+the engine's embedded net: 200 openings x both colours, 60,000 nodes per move. Nets of another hidden width get
+their own engine build automatically. Results are printed and appended to `{DRIVE}/match_results.txt`.
+
+A candidate is worth installing only if its 95% interval is above zero. Speed is not measured here: a wider
+net searches fewer nodes per second, so confirm the final pick on the target machine with `bench`."""),
+        code("!nproc\n!lscpu | grep -E 'Model name|^CPU\\(s\\)'"),
+        MOUNT,
+        code("""# Rust toolchain (about 1 minute on a fresh runtime)
+!curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal > /dev/null
+os.environ["PATH"] = "/root/.cargo/bin:" + os.environ["PATH"]
+!cargo --version"""),
+        code("""# Latest engine from GitHub, built once
+!rm -rf firefox-chess-engine && git clone -q --depth 1 https://github.com/Txxhnd/firefox-chess-engine
+!cd firefox-chess-engine/engine && cargo build --quiet --release --bins && git log --oneline -1"""),
+        md("Pick the nets to test. `PAIRS = 200` gives 400 games per net; lower it for a quick look."),
+        code("""import glob
+NETS = sorted(glob.glob(OUT + "/nets/*.bin"))   # or e.g. [OUT + "/nets/nnue_h256.bin"]
+PAIRS, NODES = 200, 60000
+print("\\n".join(NETS))"""),
+        code("""!python3 firefox-chess-engine/engine/tools/run_matches.py --engine firefox-chess-engine/engine {" ".join(NETS)} --pairs {PAIRS} --nodes {NODES} --results {OUT}/match_results.txt"""),
+        code("!cat {OUT}/match_results.txt"),
+    ])
+
+
 if __name__ == "__main__":
-    for name, nb in [("colab_label.ipynb", label_nb()), ("colab_train.ipynb", train_nb())]:
+    for name, nb in [("colab_label.ipynb", label_nb()), ("colab_train.ipynb", train_nb()), ("colab_match.ipynb", match_nb())]:
         path = os.path.join(HERE, name)
         json.dump(nb, open(path, "w"), indent=1)
         print("wrote", path)

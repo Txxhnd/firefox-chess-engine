@@ -7,9 +7,10 @@ set -euo pipefail
 net=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 out=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
-mkdir -p "$out/src"
+mkdir -p "$out"
+[ "$(cd "$out" && pwd)" != "$here" ] || { echo "out_dir must not be the engine folder" >&2; exit 1; }
 cp "$here/Cargo.toml" "$here/Cargo.lock" "$out/"
-rsync -a --delete --exclude nnue_weights.bin "$here/src/" "$out/src/"
+rm -rf "$out/src" && cp -R "$here/src" "$out/src"   # fresh copy; the net is replaced below
 cp "$net" "$out/src/nnue_weights.bin"
 cargo build --quiet --release --manifest-path "$out/Cargo.toml" --bin uci --bin bench --bin evalfit
 echo "$out/target/release/uci"
