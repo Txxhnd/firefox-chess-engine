@@ -1,0 +1,6 @@
+# Rust build output
+engine/target/
+# macOS / Python clutter
+.DS_Store
+__pycache__/
+*.npz

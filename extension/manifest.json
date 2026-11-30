@@ -1,0 +1,45 @@
+{
+  "manifest_version": 2,
+  "name": "RustWasm Chess Engine Overlay",
+  "version": "6.0.0",
+  "description": "Custom Rust WebAssembly hybrid NNUE + bitboard chess engine (~2600–2800 Elo) with real-time board overlay, best-move arrow, and evaluation bar for Lichess.org & Chess.com.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "*://*.lichess.org/*",
+    "*://*.chess.com/*"
+  ],
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "browser_action": {
+    "default_icon": "icons/icon.svg",
+    "default_title": "RustWasm Chess Engine",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.lichess.org/*",
+        "*://*.chess.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["overlay.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    "wasm/chess_engine.wasm"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "rustwasm-chess-engine@local.dev",
+      "strict_min_version": "102.0"
+    }
+  }
+}
