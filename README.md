@@ -1,12 +1,12 @@
 # RustWasm Chess Engine
 
-A chess engine written from scratch in Rust and compiled to a 318 KB WebAssembly module, packaged as a Firefox extension that overlays a best-move arrow, evaluation bar and principal variation on Lichess.org and Chess.com boards.
+A chess engine written from scratch in Rust and compiled to a 593 KB WebAssembly module, packaged as a Firefox extension that overlays a best-move arrow, evaluation bar and principal variation on Lichess.org and Chess.com boards.
 
-- **Engine:** bitboard move generation, PVS alpha-beta search with modern pruning, and a hybrid evaluation that blends a quantized NNUE (768→64→1) with a hand-crafted evaluation.
+- **Engine:** bitboard move generation, PVS alpha-beta search with modern pruning, and a hybrid evaluation that blends a quantized NNUE (768→256→1) with a hand-crafted evaluation.
 - **No runtime dependencies:** the engine crate uses only the Rust standard library, and the network weights are embedded in the binary.
 - **Reproducible training pipeline:** the NNUE is trained on Stockfish 19 evaluations of playout and World Championship positions. Every change is accepted only after a measured self-play match.
 
-Current version: **v8** (NNUE retrained on Stockfish 19 depth-10 labels).
+Current version: **v9**: a 4× wider NNUE (768→256→1) trained on 2.55M positions labelled by Stockfish 19, **+110 Elo** over v8.
 
 > **Fair play.** Engine assistance in games against people breaks the Terms of Service of Lichess.org and Chess.com. Use the extension only on analysis boards, against bots, or for study.
 
@@ -123,10 +123,10 @@ Iterative deepening with principal-variation search, aspiration windows (±28 cp
 The static evaluation, `Board::evaluate_ext`, blends two parts:
 
 - **NNUE, 40%** (30% at Level 10):
-  - Architecture: 768 piece-square inputs → 64 hidden units (SCReLU) → 1 output.
-  - Quantized to `i8`/`i16`/`i32` (49,412 bytes) and embedded with `include_bytes!`.
-  - The accumulator is updated incrementally on every move.
-  - The hidden width is derived from the file size at compile time, so wider networks (128, 256) need no code changes.
+  - Architecture: 768 piece-square inputs → 256 hidden units (SCReLU) → 1 output.
+  - Quantized to `i8`/`i16`/`i32` (197,636 bytes) and embedded with `include_bytes!`.
+  - The accumulator is updated incrementally: each move's feature changes are applied in one fused pass, and only after the move is known to be legal.
+  - The hidden width is derived from the file size at compile time, so a network of any width (64, 128, 256 …) needs no code changes.
 - **Hand-crafted evaluation, 60%:** tapered PeSTO material and piece-square tables plus:
   - **Pawns:** passed pawns (blockade, rule of the square, rook behind the passer, king proximity), isolated, doubled, connected and supported pawns.
   - **Piece activity:** mobility on squares not attacked by pawns, knight and bishop outposts, bad bishop.
@@ -182,6 +182,18 @@ Every strength claim below is backed by a measurement, and changes are accepted 
   - A fixed set of positions under node budgets, so output is deterministic.
   - A pure speed change must leave the output byte-identical while reducing time.
 
+### v9 results
+
+| Change | Result |
+|---|---|
+| 2,000,000 more Stockfish playout positions (labelled on Colab) plus the v8 data; **768-256-1** net against v8 | **+110 Elo** (95% +81 to +140), 400 games |
+| Same data, 768-64-1 net against v8 | +79 Elo (+53 to +106), 400 games |
+| 768-128-1 net | Not matched: the least accurate of the three on every held-out test set |
+| Accumulator and output-layer optimizations, with identical results | 256-wide WebAssembly build about 10–20% faster |
+| Cost of 256 over 64 hidden units | About 17% more time per move. Levels are node budgets, so each level still searches to the same depth. `.wasm` grows from 324 KB to 593 KB |
+
+Level 10 (Tal mode) has not been matched separately with the v9 network. With v8 the Level 10 gain (+108) matched the Level 6 gain.
+
 ### v8 results
 
 | Change | Result |
@@ -210,8 +222,9 @@ Intel i5-5350U (2015, 1.8 GHz), single thread:
 
 | Build | Nodes per second |
 |---|---:|
-| Native | about 1.0–1.2M |
-| WebAssembly (Node.js) | about 0.9–0.95M |
+| Native, v9 (256 hidden units) | about 1.0–1.06M |
+| WebAssembly (Node.js), v9 | about 0.8–0.85M |
+| WebAssembly (Node.js), 64 hidden units, for comparison | about 0.95–1.08M |
 
 ---
 
@@ -232,7 +245,7 @@ The engine embeds only the resulting weights. Stockfish itself is never included
 | Stockfish-guided playouts from the book lines, with 0–2 random plies and 8% random moves | 400,000 | Stockfish 19, depth 10 |
 | World Championship games 1886–2018, FIDE 1993–2005, PCA 1993/1995 (2,954 games from [pgnmentor.com](https://www.pgnmentor.com/files.html)) | 153,022 | Stockfish 19, depth 10 |
 
-The full v8 training set is in `engine/data/train_v8_d10.txt.gz`, one `FEN|white_cp` line per position.
+The v9 network also used 2,000,000 more playout positions, labelled with `colab_label.ipynb`. Those chunks stay on Google Drive and are not in the repo. The v8 part (553k positions) is in `engine/data/train_v8_d10.txt.gz`, one `FEN|white_cp` line per position.
 
 ### Local workflow
 
@@ -310,7 +323,7 @@ All binaries are in `engine/src/bin/`. Run them with `cargo run --release --mani
 ├── build.sh                    Build the WebAssembly engine into extension/wasm/
 ├── engine/
 │   ├── src/lib.rs              Engine: board, move generation, search, evaluation, C ABI
-│   ├── src/nnue_weights.bin    Embedded v8 network (768-64-1, 49,412 bytes)
+│   ├── src/nnue_weights.bin    Embedded v9 network (768-256-1, 197,636 bytes)
 │   ├── src/bin/                Tools listed above
 │   ├── data/                   Openings, held-out test sets, v6 baseline net, v8 training set
 │   └── tools/                  Python tools, Colab notebooks, variant builder
@@ -334,7 +347,8 @@ All binaries are in `engine/src/bin/`. Run them with `cargo run --release --mani
 | v4 | Queen-conditioned king safety, blockade and rule of the square, Level 10 Tal mode |
 | v5 | 2-way aging TT, correction history, singular extensions, SEE pruning, capture history |
 | v6 | Embedded 768-64-1 NNUE blended with the hand-crafted evaluation, SIMD128 build, compact TT entries |
-| **v8** | NNUE retrained on 553k Stockfish depth-10 positions including World Championship games (+143 and +65 Elo); 11–20% faster search with identical results; en passant and castling-rights detection in the extension; UCI front end; Colab training pipeline |
+| v8 | NNUE retrained on 553k Stockfish depth-10 positions including World Championship games (+143 and +65 Elo); 11–20% faster search with identical results; en passant and castling-rights detection in the extension; UCI front end; Colab training pipeline |
+| **v9** | 768-256-1 NNUE trained on 2.55M Stockfish depth-10 positions (2M labelled on Colab), +110 Elo over v8; fused accumulator updates; UCI-based match tooling and a Colab match notebook |
 
 ---
 

@@ -97,7 +97,7 @@ analyzeBtn.addEventListener("click", () => {
   const depth = Number(depthSlider.value) || 6;
   const hashMb = Number(hashMbSelect.value) || 8;
   const maxDepthCap = Number(depthCapSelect.value) || 0;
-  sandboxResult.textContent = "Searching in v8 Hybrid NNUE Wasm worker...";
+  sandboxResult.textContent = "Searching in v9 Hybrid NNUE Wasm worker...";
 
   extApi.runtime.sendMessage(
     { action: "ANALYZE_FEN", fen, depth, hashMb, maxDepthCap },

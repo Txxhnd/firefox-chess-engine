@@ -734,6 +734,18 @@ fn build_book_from_lines(lines: &[&str], tables: &Tables) -> Vec<(u64, Move)> {
 // BOARD REPRESENTATION (Incremental PST + Phase + Bitboards)
 // ============================================================================
 
+/// sum over j of clamp(acc[j], 0, 64)^2 * w2[j]. Squares fit i16 (64^2 = 4096) and
+/// NnueNet::from_bytes asserts the total (hence every partial sum) fits i32.
+#[inline(always)]
+fn nnue_dot(acc: &[i16; NNUE_HIDDEN], w2: &[i16; NNUE_HIDDEN]) -> i32 {
+    let mut dot = 0i32;
+    for j in 0..NNUE_HIDDEN {
+        let c = acc[j].clamp(0, 64);
+        dot += ((c * c) as i32) * (w2[j] as i32);
+    }
+    dot
+}
+
 #[derive(Clone, Copy)]
 pub struct Board {
     pub pieces: [[u64; 6]; 2],
@@ -772,29 +784,63 @@ impl Board {
         }
     }
 
-    #[inline(always)]
     fn add_piece_eval(&mut self, color: usize, piece: usize, sq: usize, tables: &Tables) {
-        let pst_sq = if color == WHITE { sq ^ 56 } else { sq };
-        self.mg_pst[color] += MG_VALUE[piece] + MG_PST[piece][pst_sq];
-        self.eg_pst[color] += EG_VALUE[piece] + EG_PST[piece][pst_sq];
-        self.phase += PHASE_INC[piece];
-        let feat = (color * 6 + piece) * 64 + sq;
+        let feat = self.pst_add(color, piece, sq);
         let row = &tables.nnue.w1[feat];
         for j in 0..NNUE_HIDDEN {
             self.nnue_acc[j] = self.nnue_acc[j].wrapping_add(row[j] as i16);
         }
     }
 
+    /// PeSTO/phase part of placing a piece; returns its NNUE feature for `apply_nnue`.
     #[inline(always)]
-    fn remove_piece_eval(&mut self, color: usize, piece: usize, sq: usize, tables: &Tables) {
+    fn pst_add(&mut self, color: usize, piece: usize, sq: usize) -> usize {
+        let pst_sq = if color == WHITE { sq ^ 56 } else { sq };
+        self.mg_pst[color] += MG_VALUE[piece] + MG_PST[piece][pst_sq];
+        self.eg_pst[color] += EG_VALUE[piece] + EG_PST[piece][pst_sq];
+        self.phase += PHASE_INC[piece];
+        (color * 6 + piece) * 64 + sq
+    }
+
+    #[inline(always)]
+    fn pst_remove(&mut self, color: usize, piece: usize, sq: usize) -> usize {
         let pst_sq = if color == WHITE { sq ^ 56 } else { sq };
         self.mg_pst[color] -= MG_VALUE[piece] + MG_PST[piece][pst_sq];
         self.eg_pst[color] -= EG_VALUE[piece] + EG_PST[piece][pst_sq];
         self.phase -= PHASE_INC[piece];
-        let feat = (color * 6 + piece) * 64 + sq;
-        let row = &tables.nnue.w1[feat];
-        for j in 0..NNUE_HIDDEN {
-            self.nnue_acc[j] = self.nnue_acc[j].wrapping_sub(row[j] as i16);
+        (color * 6 + piece) * 64 + sq
+    }
+
+    /// One fused pass over the accumulator for a whole move (i16 wrapping add/sub is
+    /// order-independent, so this equals applying the rows one by one).
+    #[inline(always)]
+    fn apply_nnue(&mut self, adds: &[usize], subs: &[usize], tables: &Tables) {
+        let w = &tables.nnue.w1;
+        let acc = &mut self.nnue_acc;
+        match (adds, subs) {
+            (&[a], &[s]) => {
+                let (ra, rs) = (&w[a], &w[s]);
+                for j in 0..NNUE_HIDDEN {
+                    acc[j] = acc[j].wrapping_add(ra[j] as i16).wrapping_sub(rs[j] as i16);
+                }
+            }
+            (&[a], &[s1, s2]) => {
+                let (ra, r1, r2) = (&w[a], &w[s1], &w[s2]);
+                for j in 0..NNUE_HIDDEN {
+                    acc[j] = acc[j].wrapping_add(ra[j] as i16).wrapping_sub(r1[j] as i16).wrapping_sub(r2[j] as i16);
+                }
+            }
+            (&[a1, a2], &[s1, s2]) => {
+                let (ra1, ra2, r1, r2) = (&w[a1], &w[a2], &w[s1], &w[s2]);
+                for j in 0..NNUE_HIDDEN {
+                    acc[j] = acc[j]
+                        .wrapping_add(ra1[j] as i16)
+                        .wrapping_add(ra2[j] as i16)
+                        .wrapping_sub(r1[j] as i16)
+                        .wrapping_sub(r2[j] as i16);
+                }
+            }
+            _ => unreachable!("a move adds 1-2 and removes 1-2 pieces"),
         }
     }
 
@@ -1271,7 +1317,10 @@ impl Board {
         if piece == PAWN {
             next.pawn_hash ^= from_key;
         }
-        next.remove_piece_eval(us, piece, from, tables);
+        // NNUE features touched by this move; applied after the legality check below
+        let (mut adds, mut subs, mut na, mut ns) = ([0usize; 2], [0usize; 2], 0usize, 0usize);
+        subs[ns] = next.pst_remove(us, piece, from);
+        ns += 1;
 
         if flags == FLAG_EP_CAPTURE {
             let cap_sq = if us == WHITE { to - 8 } else { to + 8 };
@@ -1282,7 +1331,8 @@ impl Board {
             let ep_key = tables.zobrist_pieces[them][PAWN][cap_sq];
             next.hash ^= ep_key;
             next.pawn_hash ^= ep_key;
-            next.remove_piece_eval(them, PAWN, cap_sq, tables);
+            subs[ns] = next.pst_remove(them, PAWN, cap_sq);
+            ns += 1;
         } else if m.is_capture() {
             let cap_piece = self.mailbox[to] as usize;
             next.pieces[them][cap_piece] &= !to_bit;
@@ -1292,7 +1342,8 @@ impl Board {
             if cap_piece == PAWN {
                 next.pawn_hash ^= cap_key;
             }
-            next.remove_piece_eval(them, cap_piece, to, tables);
+            subs[ns] = next.pst_remove(them, cap_piece, to);
+            ns += 1;
         }
 
         let placed_piece = if m.is_promotion() { m.promo_piece() } else { piece };
@@ -1304,7 +1355,8 @@ impl Board {
         if placed_piece == PAWN {
             next.pawn_hash ^= to_key;
         }
-        next.add_piece_eval(us, placed_piece, to, tables);
+        adds[na] = next.pst_add(us, placed_piece, to);
+        na += 1;
 
         if flags == FLAG_KING_CASTLE {
             let (r_from, r_to) = if us == WHITE { (7, 5) } else { (63, 61) };
@@ -1316,8 +1368,10 @@ impl Board {
             next.mailbox[r_to] = ROOK as u8;
             next.hash ^= tables.zobrist_pieces[us][ROOK][r_from];
             next.hash ^= tables.zobrist_pieces[us][ROOK][r_to];
-            next.remove_piece_eval(us, ROOK, r_from, tables);
-            next.add_piece_eval(us, ROOK, r_to, tables);
+            subs[ns] = next.pst_remove(us, ROOK, r_from);
+            ns += 1;
+            adds[na] = next.pst_add(us, ROOK, r_to);
+            na += 1;
         } else if flags == FLAG_QUEEN_CASTLE {
             let (r_from, r_to) = if us == WHITE { (0, 3) } else { (56, 59) };
             next.pieces[us][ROOK] &= !(1u64 << r_from);
@@ -1328,8 +1382,10 @@ impl Board {
             next.mailbox[r_to] = ROOK as u8;
             next.hash ^= tables.zobrist_pieces[us][ROOK][r_from];
             next.hash ^= tables.zobrist_pieces[us][ROOK][r_to];
-            next.remove_piece_eval(us, ROOK, r_from, tables);
-            next.add_piece_eval(us, ROOK, r_to, tables);
+            subs[ns] = next.pst_remove(us, ROOK, r_from);
+            ns += 1;
+            adds[na] = next.pst_add(us, ROOK, r_to);
+            na += 1;
         }
 
         // Double pawn push sets ep_sq ONLY if an enemy pawn is in position to capture en-passant
@@ -1365,6 +1421,7 @@ impl Board {
         if next.in_check(us, tables) {
             return None;
         }
+        next.apply_nnue(&adds[..na], &subs[..ns], tables);
 
         next.side = them;
         next.hash ^= tables.zobrist_side;
@@ -1482,15 +1539,7 @@ impl Board {
 
     #[inline]
     pub fn evaluate_nnue(&self, tables: &Tables) -> i32 {
-        // i32 accumulation vectorises; NnueNet::load asserts it cannot overflow.
-        let mut dot: i32 = 0;
-        let w2 = &tables.nnue.w2;
-        let acc = &self.nnue_acc;
-        for j in 0..NNUE_HIDDEN {
-            let c = (acc[j] as i32).clamp(0, 64);
-            dot += c * c * (w2[j] as i32);
-        }
-        let sum = dot as i64 + tables.nnue.b2 as i64;
+        let sum = nnue_dot(&self.nnue_acc, &tables.nnue.w2) as i64 + tables.nnue.b2 as i64;
         let white_cp = ((sum * 400) >> 18) as i32;
         if self.side == WHITE { white_cp } else { -white_cp }
     }

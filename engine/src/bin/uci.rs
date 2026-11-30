@@ -21,7 +21,7 @@ fn main() {
         let t: Vec<&str> = line.split_whitespace().collect();
         match t.first().copied() {
             Some("uci") => {
-                writeln!(out, "id name RustWasm v8 (NNUE 768-{}-1)", NNUE_HIDDEN).unwrap();
+                writeln!(out, "id name RustWasm v9 (NNUE 768-{}-1)", NNUE_HIDDEN).unwrap();
                 writeln!(out, "id author RustWasm").unwrap();
                 writeln!(out, "option name Level type spin default 9 min 1 max 10").unwrap();
                 writeln!(out, "option name Hash type spin default 6 min 2 max 64").unwrap();

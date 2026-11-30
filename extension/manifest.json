@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "RustWasm Chess Engine Overlay",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "description": "Rust/WebAssembly NNUE chess engine with a best-move arrow, evaluation bar and principal variation overlay for Lichess.org and Chess.com analysis boards.",
   "icons": {
     "48": "icons/icon.svg",
