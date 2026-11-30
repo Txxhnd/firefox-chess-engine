@@ -9,6 +9,14 @@ DATA = os.path.join(HERE, "..", "data")
 DRIVE = "/content/drive/MyDrive/rustwasm_nnue"
 
 
+REPO_NB = "https://colab.research.google.com/github/Txxhnd/firefox-chess-engine/blob/main/engine/tools/"
+
+
+def badge(name):
+    """'Open in Colab' link, as Colab adds when saving a notebook to GitHub."""
+    return md(f'<a href="{REPO_NB}{name}" target="_parent"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a>')
+
+
 def notebook(cells, gpu=False):
     meta = {"kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"}}
     if gpu:
@@ -133,6 +141,7 @@ print("\\n".join(NETS))"""),
 
 if __name__ == "__main__":
     for name, nb in [("colab_label.ipynb", label_nb()), ("colab_train.ipynb", train_nb()), ("colab_match.ipynb", match_nb())]:
+        nb["cells"].insert(0, badge(name))
         path = os.path.join(HERE, name)
         json.dump(nb, open(path, "w"), indent=1)
         print("wrote", path)
