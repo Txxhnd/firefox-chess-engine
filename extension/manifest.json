@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "RustWasm Chess Engine Overlay",
-  "version": "6.0.0",
-  "description": "Custom Rust WebAssembly hybrid NNUE + bitboard chess engine (~2600–2800 Elo) with real-time board overlay, best-move arrow, and evaluation bar for Lichess.org & Chess.com.",
+  "version": "8.0.0",
+  "description": "Rust/WebAssembly NNUE chess engine with a best-move arrow, evaluation bar and principal variation overlay for Lichess.org and Chess.com analysis boards.",
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg"

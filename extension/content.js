@@ -46,7 +46,7 @@
     hudEl.classList.toggle("rw-aggressive", isAgg);
     const pill = document.getElementById("rw-ver-pill");
     if (pill) {
-      pill.textContent = isAgg ? "🔥 TAL" : "v6 NNUE";
+      pill.textContent = isAgg ? "🔥 TAL" : "v8 NNUE";
     }
   }
 
@@ -62,7 +62,7 @@
         <div class="rw-hud-title">
           <span class="rw-status-dot"></span>
           <span>♞ RustWasm</span>
-          <span class="rw-ver-pill" id="rw-ver-pill">v6 NNUE</span>
+          <span class="rw-ver-pill" id="rw-ver-pill">v8 NNUE</span>
         </div>
         <div class="rw-hud-controls">
           <button class="rw-btn-mini" id="rw-copy-fen-btn" title="Copy Current FEN">⧉</button>
