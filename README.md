@@ -391,3 +391,9 @@ cargo run --manifest-path /Users/mac/desktop/firefox-chess-engine/engine/Cargo.t
 # 5. Run internal Level 9 Strongest vs Level 10 Aggressive arena with Stockfish 19 ACPL evaluation
 cargo run --manifest-path /Users/mac/desktop/firefox-chess-engine/engine/Cargo.toml --bin sim_aggressive --release -- /tmp/stockfish/stockfish-macos-universal
 ```
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE). Stockfish is not included: it is a separate GPLv3 program the training tools call to label positions. World Championship game scores in the training data come from [pgnmentor.com](https://www.pgnmentor.com/files.html).
