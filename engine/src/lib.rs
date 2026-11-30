@@ -645,7 +645,7 @@ fn all_pawn_attacks(pawns: u64, color: usize) -> u64 {
 // EMBEDDED GRANDMASTER OPENING BOOK (Compiled into Zobrist Hash -> Move Table)
 // ============================================================================
 
-pub const GM_OPENING_LINES: &[&str] = &[
+const GM_OPENING_LINES: &[&str] = &[
     // Ruy Lopez (Morphy Defense, Closed & Berlin)
     "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3",
     "e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 d2d4 f8e7 d1e2 e4d6 b5c6 b7c6 d4e5 d6b7 b1c3 e8g8",
@@ -681,7 +681,7 @@ pub const GM_OPENING_LINES: &[&str] = &[
 ];
 
 // Ultra-Aggressive / Romantic Gambit & Attacking Opening Book (for Level 10 Berserker Mode!)
-pub const AGGRESSIVE_OPENING_LINES: &[&str] = &[
+const AGGRESSIVE_OPENING_LINES: &[&str] = &[
     // King's Gambit Accepted & Declined (White)
     "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 e1g1 g4f3 d1f3 d8f6 e4e5 f6e5 d2d3 f8h6 b1c3 g8e7 c1d2",
     "e2e4 e7e5 f2f4 f8c5 g1f3 d7d6 b1c3 g8f6 f1c4 b8c6 d2d3 c8g4 h2h3 g4f3 d1f3",
@@ -2848,27 +2848,7 @@ impl Searcher {
             self.completed_depth = 1;
             self.seldepth = 2;
             self.pv_string = format!("{} (~1000 Elo Mode)", chosen_move.to_uci());
-            let white_score = if board.side == WHITE { self.best_score } else { -self.best_score };
-            let is_mate = self.best_score.abs() > MATE_SCORE - 100;
-            let mate_in = if is_mate { if white_score > 0 { 1 } else { -1 } } else { 0 };
-            let tt_fill = self.tt_fill_pct();
-
-            self.last_result_json = format!(
-                r#"{{"bestMove":"{}","fromSq":{},"toSq":{},"scoreCp":{},"whiteScoreCp":{},"isMate":{},"mateIn":{},"depth":1,"seldepth":2,"nodes":{},"hashMb":{},"ttFillPct":{},"side":"{}","pv":"{}"}}"#,
-                self.best_move.to_uci(),
-                self.best_move.from(),
-                self.best_move.to(),
-                self.best_score,
-                white_score,
-                is_mate,
-                mate_in,
-                self.nodes,
-                self.tt_hash_mb,
-                tt_fill,
-                if board.side == WHITE { "w" } else { "b" },
-                self.pv_string
-            );
-            return self.last_result_json.clone();
+            return self.result_json(board.side);
         }
 
         // 1. Check Embedded Grandmaster / Gambit Opening Book first (for levels >= 2)!
@@ -2880,25 +2860,7 @@ impl Searcher {
             self.nodes = 1;
             let book_label = if self.aggressive_mode { "Aggressive Gambit Book" } else { "GM Book" };
             self.pv_string = format!("{} ({})", book_mv.to_uci(), book_label);
-            let tt_fill = self.tt_fill_pct();
-
-            let white_score = if board.side == WHITE { self.best_score } else { -self.best_score };
-            self.last_result_json = format!(
-                r#"{{"bestMove":"{}","fromSq":{},"toSq":{},"scoreCp":{},"whiteScoreCp":{},"isMate":false,"mateIn":0,"depth":{},"seldepth":{},"nodes":{},"hashMb":{},"ttFillPct":{},"side":"{}","pv":"{}"}}"#,
-                self.best_move.to_uci(),
-                self.best_move.from(),
-                self.best_move.to(),
-                self.best_score,
-                white_score,
-                self.completed_depth,
-                self.seldepth,
-                self.nodes,
-                self.tt_hash_mb,
-                tt_fill,
-                if board.side == WHITE { "w" } else { "b" },
-                self.pv_string
-            );
-            return self.last_result_json.clone();
+            return self.result_json(board.side);
         }
 
         // Advance TT generation age & age history tables across moves
@@ -3005,23 +2967,19 @@ impl Searcher {
         let pv_strs: Vec<String> = pv_moves.iter().map(|m| m.to_uci()).collect();
         self.pv_string = pv_strs.join(" ");
 
-        let white_score = if board.side == WHITE {
-            self.best_score
-        } else {
-            -self.best_score
-        };
+        self.result_json(board.side)
+    }
 
+    /// The JSON the extension reads, built from best_move/best_score and the search stats.
+    fn result_json(&mut self, side: usize) -> String {
+        let white_score = if side == WHITE { self.best_score } else { -self.best_score };
         let is_mate = self.best_score.abs() > MATE_SCORE - 100;
         let mate_in = if is_mate {
-            let plies = MATE_SCORE - self.best_score.abs();
-            let moves_to_mate = (plies + 1) / 2;
+            let moves_to_mate = (MATE_SCORE - self.best_score.abs() + 1) / 2;
             if white_score > 0 { moves_to_mate } else { -moves_to_mate }
         } else {
             0
         };
-
-        let tt_fill = self.tt_fill_pct();
-        let seldepth = self.seldepth.max(self.completed_depth);
         self.last_result_json = format!(
             r#"{{"bestMove":"{}","fromSq":{},"toSq":{},"scoreCp":{},"whiteScoreCp":{},"isMate":{},"mateIn":{},"depth":{},"seldepth":{},"nodes":{},"hashMb":{},"ttFillPct":{},"side":"{}","pv":"{}"}}"#,
             self.best_move.to_uci(),
@@ -3032,14 +2990,13 @@ impl Searcher {
             is_mate,
             mate_in,
             self.completed_depth,
-            seldepth,
+            self.seldepth.max(self.completed_depth),
             self.nodes,
             self.tt_hash_mb,
-            tt_fill,
-            if board.side == WHITE { "w" } else { "b" },
+            self.tt_fill_pct(),
+            if side == WHITE { "w" } else { "b" },
             self.pv_string
         );
-
         self.last_result_json.clone()
     }
 }

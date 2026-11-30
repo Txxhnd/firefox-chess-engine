@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resumable Stockfish labeller for NNUE training data (runs on Colab or locally).
 
-Writes "FEN|white_cp" lines - the same format and filter as `train_nnue gen/label`:
+Writes "FEN|white_cp" lines (the format train_nnue_torch.py and evalfit read). Filter:
 side to move not in check, Stockfish's best move not a capture/promotion, mate scores dropped,
 cp from White's view clamped to +-1200.
 

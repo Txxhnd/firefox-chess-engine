@@ -1,5 +1,5 @@
 // How well does the static eval predict Stockfish? Usage: evalfit <data.txt> [net.bin|- ...]
-// data lines: "FEN|white_cp" (from `train_nnue gen`). Error is measured in win-probability space,
+// data lines: "FEN|white_cp" (from tools/colab_label.py). Error is measured in win-probability space,
 // sigmoid(cp/400), so a 50 cp miss in a balanced position counts more than one at +900.
 use chess_engine_wasm::{Board, NnueNet, Tables, WHITE};
 use std::io::{BufRead, BufReader};

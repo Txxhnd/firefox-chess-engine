@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""GPU (or CPU) trainer for the engine's 768 -> H (SCReLU) -> 1 NNUE; same loss and file format as
-`train_nnue train`, but fast enough for millions of positions and wider nets.
+"""GPU (or CPU) trainer for the engine's 768 -> H (SCReLU) -> 1 NNUE, for any hidden width H.
 
   python train_nnue_torch.py --data 'chunks/*.txt.gz' data/train_v8_d10.txt.gz --hidden 128 --out nnue_h128.bin
 

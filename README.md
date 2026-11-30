@@ -237,19 +237,14 @@ The full v8 training set is in `engine/data/train_v8_d10.txt.gz`, one `FEN|white
 ### Local workflow
 
 ```bash
-SF=/path/to/stockfish; E=engine
-cargo run --release --manifest-path $E/Cargo.toml --bin train_nnue -- gen   $SF playouts.txt 400000 10 1    # count depth seed
-python3 $E/tools/pgn2fens.py pgn_dir/ fens.txt held_out_fens.txt                                          # positions from PGNs
-cargo run --release --manifest-path $E/Cargo.toml --bin train_nnue -- label $SF fens.txt games.txt 10
-cat playouts.txt games.txt > data.txt
-cargo run --release --manifest-path $E/Cargo.toml --bin train_nnue -- train data.txt candidate.bin 40
+SF=/path/to/stockfish; T=engine/tools
+python3 $T/colab_label.py playouts --stockfish $SF --openings engine/data/openings.txt --out chunks --chunks 20   # 400k positions
+python3 $T/pgn2fens.py pgn_dir/ fens.txt held_out_fens.txt                                                      # positions from PGNs
+python3 $T/colab_label.py fens --stockfish $SF --fens fens.txt --out chunks
+python3 $T/train_nnue_torch.py --data 'chunks/*.txt.gz' engine/data/train_v8_d10.txt.gz --hidden 64 --out candidate.bin
 ```
 
-`tools/train_nnue_torch.py` is a PyTorch trainer with the same loss and file format. It is much faster and supports any hidden width:
-
-```bash
-python3 $E/tools/train_nnue_torch.py --data 'chunks/*.txt.gz' $E/data/train_v8_d10.txt.gz --hidden 128 --out nnue_h128.bin
-```
+The same two scripts run locally and in the Colab notebooks. They need `pip install chess torch numpy`. On an Intel Mac, PyTorch needs Python 3.12 or older (for example `uv venv -p 3.12`).
 
 ### Google Colab workflow
 
@@ -291,16 +286,15 @@ All binaries are in `engine/src/bin/`. Run them with `cargo run --release --mani
 | `bench` | Deterministic node-budget benchmark; stdout is the regression check, stderr shows the speed |
 | `selfplay` | Parallel A/B match between nets, blends or external UCI engines, with Elo and a 95% interval |
 | `evalfit` | Static-evaluation error against Stockfish labels for each NNUE blend, plus the best-fitting scale |
-| `train_nnue` | `gen` / `label` / `train`: Stockfish data generation and labelling, and the Rust trainer |
 | `sim_stockfish` | Match against Stockfish 19 (fixed depth or fixed time per move) |
 | `sim_gauntlet` | Paired gauntlet against Stockfish's `UCI_Elo` levels |
-| `sim_aggressive` | Level 9 vs Level 10, with a Stockfish ACPL audit |
 
 | Script (`engine/tools/`) | Purpose |
 |---|---|
 | `pgn2fens.py` | PGN folder → unique positions, not in check; selected events held out for testing (needs `pip install chess`) |
 | `sf_audit.py` | Stockfish ACPL and mistake report for a `sim_stockfish` log |
-| `colab_label.py`, `train_nnue_torch.py` | Labeller and trainer used by the Colab notebooks |
+| `colab_label.py` | Resumable Stockfish labeller: playouts from the openings, or a given FEN list |
+| `train_nnue_torch.py` | NNUE trainer (GPU or CPU), any hidden width |
 | `make_notebooks.py` | Rebuilds the notebooks from the scripts |
 | `build_variant.sh` | Builds `uci`/`bench`/`evalfit` with a different embedded network |
 
