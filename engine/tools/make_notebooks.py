@@ -79,15 +79,18 @@ def train_nb():
 
 **Runtime -> Change runtime type -> GPU** (T4 is enough; L4/A100 is faster).
 
-Uses every labelled chunk in `{DRIVE}/chunks`, plus `train_v8_d10.txt.gz` if you upload it to `{DRIVE}/`
-(it is in the engine repo at `engine/data/`, the 553k positions behind the current v8 net).
+Uses every labelled chunk in `{DRIVE}/chunks`, plus the 553k positions behind the current v8 net
+(`train_v8_d10.txt.gz`, downloaded from the GitHub repo into `{DRIVE}/` on first run).
 Trains one net per hidden size and saves them to `{DRIVE}/nets/`. Download those `.bin` files and test them
 locally with `selfplay` before installing one (see the README)."""),
         code("!nvidia-smi --query-gpu=name,memory.total --format=csv"),
         MOUNT,
         writefile("train_nnue_torch.py", src),
-        code("""import glob
-DATA = sorted(glob.glob(OUT + "/chunks/*.txt.gz")) + glob.glob(OUT + "/train_v8_d10.txt.gz")
+        code("""import glob, os, urllib.request
+V8 = OUT + "/train_v8_d10.txt.gz"   # the 553k positions behind the current v8 net
+if not os.path.exists(V8):
+    urllib.request.urlretrieve("https://github.com/Txxhnd/firefox-chess-engine/raw/main/engine/data/train_v8_d10.txt.gz", V8)
+DATA = sorted(glob.glob(OUT + "/chunks/*.txt.gz")) + [V8]
 print(len(DATA), "data files")
 HIDDEN = [64, 128, 256]   # one net per width; wider = more accurate eval but slower search
 EPOCHS = 40"""),
