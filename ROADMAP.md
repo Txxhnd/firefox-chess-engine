@@ -103,4 +103,4 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 2026-12-01 | 1.4 Mate-distance pruning | SPRT `20000 0 10` (Colab) | H1, +2.7 ± 2.1, 5,458 games (92% of game pairs identical) | Kept |
 | 2026-12-01 | 1.7 Hash-table cutoff in quiescence (non-PV) | SPRT `20000 0 10` (Colab) | H1, +9.9 ± 7.7, 4,248 games | Kept |
 | 2026-12-01 | 1.5 Negative singular extension (TT move −1 ply when not singular and TT score ≥ beta) | SPRT `20000 0 10` (Colab) | H0, −3.0 ± 7.9, 3,940 games | Rejected; branch `phase1/neg-singular` kept |
-| 2026-12-01 | 1.3 History pruning (quiet, depth ≤ 3, history < −250×depth, not killers) | SPRT `20000 0 10` (Colab) | +3.6 ± 2.8 (95% +0.8…+6.5), 22,480 games, LLR 1.55, stopped | Kept: 95% interval excludes 0, although rule 3 alone would say rejected for now |
+| 2026-12-01 | 1.3 History pruning (quiet, depth ≤ 3, history < −250×depth, not killers) | SPRT `20000 0 10` (Colab) | +3.8 ± 2.8 (95% +1.0…+6.6), 22,796 games, LLR 2.06, stopped | Kept: 95% interval excludes 0, although rule 3 alone would say rejected for now |
