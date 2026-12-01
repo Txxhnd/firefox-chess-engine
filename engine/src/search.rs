@@ -479,12 +479,20 @@ impl Searcher {
         let static_eval = if in_chk {
             -INF
         } else {
-            let ev = self.adjust_eval_with_corrhist(b, raw_static_eval);
-            self.eval_stack[ply] = ev;
-            ev
+            self.adjust_eval_with_corrhist(b, raw_static_eval)
         };
+        self.eval_stack[ply] = static_eval; // -INF marks "in check, no eval"
 
-        let improving = !in_chk && ply >= 2 && self.eval_stack[ply] > self.eval_stack[ply - 2];
+        // Compare with two plies back; if that side was in check, with four plies back; with neither, assume improving.
+        let improving = !in_chk
+            && ply >= 2
+            && if self.eval_stack[ply - 2] != -INF {
+                static_eval > self.eval_stack[ply - 2]
+            } else if ply >= 4 && self.eval_stack[ply - 4] != -INF {
+                static_eval > self.eval_stack[ply - 4]
+            } else {
+                true
+            };
 
         // 1. Reverse Futility Pruning (Static Null-Move Pruning)
         if !is_pv && !in_chk && ply > 0 && excluded_move.0 == 0 && depth <= 6 && beta.abs() < MATE_SCORE - 100 {
