@@ -565,7 +565,7 @@ impl Searcher {
         // STAGE 1: STAGED TT-FIRST MOVE SEARCH (Skips full MoveList on cutoff!)
         // ====================================================================
         if tt_move.0 != 0 && tt_move != excluded_move && b.is_pseudo_legal(tt_move, &self.tables) {
-            let mut extension = 0u8;
+            let mut extension = 0i32;
             if ply > 0 && ply < 40 && depth >= 7 && excluded_move.0 == 0 {
                 if let Some(tte) = tt_entry_opt {
                     let tte_score = tte.score as i32;
@@ -596,6 +596,8 @@ impl Searcher {
                         }
                         if s_score < singular_beta {
                             extension = 1;
+                        } else if tt_s >= beta {
+                            extension = -1; // negative extension: other moves also beat beta, so the TT move needs less depth
                         }
                     }
                 }
@@ -609,7 +611,7 @@ impl Searcher {
                     quiets_searched[0] = tt_move;
                     quiet_tried = 1;
                 }
-                let new_depth = (depth - 1).saturating_add(extension).min(18);
+                let new_depth = (depth as i32 - 1 + extension).clamp(0, 18) as u8;
                 let score = -self.negamax(&next_b, new_depth, -beta, -alpha, ply + 1, true, tt_move, Move::default());
                 if self.stop_search {
                     return alpha;
