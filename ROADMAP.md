@@ -36,7 +36,7 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 1.4 | ✅ **Mate-distance pruning** | Tiny code, avoids wasted search in mating lines |
 | 1.5 | **Negative singular extensions** (reduce the TT move's rivals when it's clearly singular) | Complements the existing +1 extension |
 | 1.6 | **ProbCut** | Prunes captures that clearly beat beta at reduced depth |
-| 1.7 | **Hash-table probe in quiescence** | Fewer repeated captures searches |
+| 1.7 | ✅ **Hash-table probe in quiescence** | Fewer repeated captures searches |
 | — | Continuation history | **Rejected for now** (2 versions, ~1,000 games, −9 ± 21). Patch kept. Retry once the search reaches deeper, together with 1.3. |
 
 ## Phase 2: the network (the biggest long-term lever)
@@ -101,3 +101,4 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 2026-12-01 | 1.1 Hash score as pruning eval | SPRT `20000 0 10` (Colab) | H1, +19.9 ± 12.4, 1,612 games | Kept |
 | 2026-12-01 | 1.2 "Improving" skips a stale in-check eval (fall back to 4 plies) | SPRT `20000 0 10` (Colab) | H0, −3.9 ± 8.1, 3,390 games | Rejected; branch `phase1/improving` kept |
 | 2026-12-01 | 1.4 Mate-distance pruning | SPRT `20000 0 10` (Colab) | H1, +2.7 ± 2.1, 5,458 games (92% of game pairs identical) | Kept |
+| 2026-12-01 | 1.7 Hash-table cutoff in quiescence (non-PV) | SPRT `20000 0 10` (Colab) | H1, +9.9 ± 7.7, 4,248 games | Kept |
