@@ -413,6 +413,12 @@ impl Searcher {
                 }
                 return 0;
             }
+            // Mate-distance pruning: no line from here can beat a mate already found closer to the root.
+            alpha = alpha.max(-MATE_SCORE + ply as i32);
+            beta = beta.min(MATE_SCORE - ply as i32 - 1);
+            if alpha >= beta {
+                return alpha;
+            }
         }
 
         if ply < 64 {
