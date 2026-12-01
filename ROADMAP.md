@@ -30,7 +30,7 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 
 | # | Item | Why |
 |---|---|---|
-| 1.1 | **Better static eval from the hash table:** when an entry's bound allows, use its score instead of the static eval for pruning decisions | Standard, cheap, usually positive |
+| 1.1 | ✅ **Better static eval from the hash table:** when an entry's bound allows, use its score instead of the static eval for pruning decisions | Standard, cheap, usually positive |
 | 1.2 | **Fix "improving"** when the position two plies back was in check (its stored eval is stale) | Correctness of RFP/LMR inputs |
 | 1.3 | **History pruning:** skip late quiet moves with very negative history at low depth | One of the larger gains in engines at this level |
 | 1.4 | **Mate-distance pruning** | Tiny code, avoids wasted search in mating lines |
@@ -96,4 +96,5 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 2026-12-01 | v9 vs v8 (SPRT validation) | SPRT `60000 0 10` | H1, +96 ± 29, 322 games | Setup confirmed |
 | 2026-12-01 | Continuation history v1 (ordering only) | SPRT `60000 0 10` | −2 ± 41 after 188 games | Stopped |
 | 2026-12-01 | Continuation history v2 (half weight + LMR) | SPRT `20000 0 10` | −9 ± 21 after 582 games | Rejected for now |
-| 2026-12-01 | Lazy accumulator stack | `bench` + paired speed | Identical; +3.7% native, +1.7% WebAssembly | Kept (uncommitted) |
+| 2026-12-01 | Lazy accumulator stack | `bench` + paired speed | Identical; +3.7% native, +1.7% WebAssembly | Kept (`68c2416`) |
+| 2026-12-01 | 1.1 Hash score as pruning eval | SPRT `20000 0 10` (Colab) | H1, +19.9 ± 12.4, 1,612 games | Kept |
