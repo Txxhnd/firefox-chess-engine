@@ -19,7 +19,7 @@ Ordered by expected strength gain per hour of work.
 | # | Item | Test | Status |
 |---|---|---|---|
 | 0.1 | Commit the lazy accumulator stack | Done: `bench` identical, +3.7% native, +1.7% WebAssembly | Done (`68c2416`) |
-| 0.2 | Fix the history-penalty sign bug (`*qh -= bonus - ...` lets values drift past −16,384) | SPRT `20000 0 10` | Fixed; SPRT running |
+| 0.2 | Fix the history-penalty sign bug (`*qh -= bonus - ...` lets values drift past −16,384) | SPRT `20000 0 10` | Rejected for now (reverted) |
 | 0.3 | PV in the result can start with a different move than `bestMove` (overwritten hash entries). Start the PV with the move actually played. | `bench` best moves identical; PV text may change | Done: `bench` identical, PV starts with `bestMove` |
 | 0.4 | Replace the unmeasured level labels in the popup and overlay ("~2600 GM", "~2800 Max") with plain names until item 4.1 measures them | Manual check in Firefox | Done; Firefox check pending |
 | 0.5 | Level 10 (Tal mode) was never tested with the v9 network | `selfplay` at level 10, v9 vs v8 nets | To do |
@@ -97,4 +97,5 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 2026-12-01 | Continuation history v1 (ordering only) | SPRT `60000 0 10` | −2 ± 41 after 188 games | Stopped |
 | 2026-12-01 | Continuation history v2 (half weight + LMR) | SPRT `20000 0 10` | −9 ± 21 after 582 games | Rejected for now |
 | 2026-12-01 | Lazy accumulator stack | `bench` + paired speed | Identical; +3.7% native, +1.7% WebAssembly | Kept (`68c2416`) |
+| 2026-12-01 | 0.2 History penalty sign fix | SPRT `20000 0 10` (local) | +0.4 ± 10.1 after 2,560 games, LLR −0.94 | Rejected for now; reverted. Retry with 1.3 (history pruning) |
 | 2026-12-01 | 1.1 Hash score as pruning eval | SPRT `20000 0 10` (Colab) | H1, +19.9 ± 12.4, 1,612 games | Kept |
