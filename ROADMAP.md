@@ -12,15 +12,16 @@ Ordered by expected strength gain per hour of work.
    - Network changes: `evalfit` on the held-out sets first, then a `selfplay` match or SPRT against the installed net.
 3. **Stop rule:** if a test is still undecided after ~1,500 games and the 95% interval's upper end is below +10 Elo, record it as *rejected for now* and move on.
 4. **Record every result** in the log at the bottom, including failures. That stops the same idea being tried twice.
+5. **All training runs on Google Colab.** Labelling (`colab_label.ipynb`) and network training (`colab_train.ipynb`) never run on this Mac. Tests use Colab too (`colab_sprt.ipynb`, `colab_match.ipynb`), except pure speed measurements, which stay on this Mac (rule 2). How to run each one: [`engine/tools/COLAB.md`](engine/tools/COLAB.md).
 
 ## Phase 0: finish what's open (≈ 1 hour)
 
 | # | Item | Test | Status |
 |---|---|---|---|
-| 0.1 | Commit the lazy accumulator stack | Done: `bench` identical, +3.7% native, +1.7% WebAssembly | Ready to commit |
-| 0.2 | Fix the history-penalty sign bug (`*qh -= bonus - ...` lets values drift past −16,384) | SPRT `20000 0 10` | To do |
-| 0.3 | PV in the result can start with a different move than `bestMove` (overwritten hash entries). Start the PV with the move actually played. | `bench` best moves identical; PV text may change | To do |
-| 0.4 | Replace the unmeasured level labels in the popup and overlay ("~2600 GM", "~2800 Max") with plain names until item 4.1 measures them | Manual check in Firefox | To do |
+| 0.1 | Commit the lazy accumulator stack | Done: `bench` identical, +3.7% native, +1.7% WebAssembly | Done (`68c2416`) |
+| 0.2 | Fix the history-penalty sign bug (`*qh -= bonus - ...` lets values drift past −16,384) | SPRT `20000 0 10` | Fixed; SPRT running |
+| 0.3 | PV in the result can start with a different move than `bestMove` (overwritten hash entries). Start the PV with the move actually played. | `bench` best moves identical; PV text may change | Done: `bench` identical, PV starts with `bestMove` |
+| 0.4 | Replace the unmeasured level labels in the popup and overlay ("~2600 GM", "~2800 Max") with plain names until item 4.1 measures them | Manual check in Firefox | Done; Firefox check pending |
 | 0.5 | Level 10 (Tal mode) was never tested with the v9 network | `selfplay` at level 10, v9 vs v8 nets | To do |
 
 ## Phase 1: search heuristics (expected +30 to +80 Elo in total, each one uncertain)
