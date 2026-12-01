@@ -31,9 +31,9 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | # | Item | Why |
 |---|---|---|
 | 1.1 | ✅ **Better static eval from the hash table:** when an entry's bound allows, use its score instead of the static eval for pruning decisions | Standard, cheap, usually positive |
-| 1.2 | **Fix "improving"** when the position two plies back was in check (its stored eval is stale) | Correctness of RFP/LMR inputs |
+| 1.2 | ❌ **Fix "improving"** when the position two plies back was in check (its stored eval is stale) | Correctness of RFP/LMR inputs |
 | 1.3 | **History pruning:** skip late quiet moves with very negative history at low depth | One of the larger gains in engines at this level |
-| 1.4 | **Mate-distance pruning** | Tiny code, avoids wasted search in mating lines |
+| 1.4 | ✅ **Mate-distance pruning** | Tiny code, avoids wasted search in mating lines |
 | 1.5 | **Negative singular extensions** (reduce the TT move's rivals when it's clearly singular) | Complements the existing +1 extension |
 | 1.6 | **ProbCut** | Prunes captures that clearly beat beta at reduced depth |
 | 1.7 | **Hash-table probe in quiescence** | Fewer repeated captures searches |
@@ -99,3 +99,5 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 2026-12-01 | Lazy accumulator stack | `bench` + paired speed | Identical; +3.7% native, +1.7% WebAssembly | Kept (`68c2416`) |
 | 2026-12-01 | 0.2 History penalty sign fix | SPRT `20000 0 10` (local) | +0.4 ± 10.1 after 2,560 games, LLR −0.94 | Rejected for now; reverted. Retry with 1.3 (history pruning) |
 | 2026-12-01 | 1.1 Hash score as pruning eval | SPRT `20000 0 10` (Colab) | H1, +19.9 ± 12.4, 1,612 games | Kept |
+| 2026-12-01 | 1.2 "Improving" skips a stale in-check eval (fall back to 4 plies) | SPRT `20000 0 10` (Colab) | H0, −3.9 ± 8.1, 3,390 games | Rejected; branch `phase1/improving` kept |
+| 2026-12-01 | 1.4 Mate-distance pruning | SPRT `20000 0 10` (Colab) | H1, +2.7 ± 2.1, 5,458 games (92% of game pairs identical) | Kept |
