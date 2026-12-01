@@ -494,18 +494,31 @@ impl Searcher {
                 true
             };
 
+        // Pruning eval: the hash score is a better estimate than the static eval when its bound points the right way.
+        let mut prune_eval = static_eval;
+        if let (false, Some(tte)) = (in_chk, tt_entry_opt) {
+            let tts = tte.score as i32;
+            if tts.abs() < MATE_SCORE - 100
+                && (tte.flag == TT_FLAG_EXACT
+                    || (tte.flag == TT_FLAG_LOWER && tts > static_eval)
+                    || (tte.flag == TT_FLAG_UPPER && tts < static_eval))
+            {
+                prune_eval = tts;
+            }
+        }
+
         // 1. Reverse Futility Pruning (Static Null-Move Pruning)
         if !is_pv && !in_chk && ply > 0 && excluded_move.0 == 0 && depth <= 6 && beta.abs() < MATE_SCORE - 100 {
             let margin = (depth as i32) * (if improving { 65 } else { 85 });
-            if static_eval - margin >= beta {
-                return static_eval - margin;
+            if prune_eval - margin >= beta {
+                return prune_eval - margin;
             }
         }
 
         // 2. Null-Move Pruning
         let non_pawn_mat = (b.occ[b.side] & !(b.pieces[b.side][PAWN] | b.pieces[b.side][KING])) != 0;
-        if allow_null && !is_pv && !in_chk && ply > 0 && excluded_move.0 == 0 && depth >= 3 && non_pawn_mat && static_eval >= beta {
-            let r = if depth >= 6 { 3 } else { 2 } + ((static_eval - beta) / 200).clamp(0, 2) as u8;
+        if allow_null && !is_pv && !in_chk && ply > 0 && excluded_move.0 == 0 && depth >= 3 && non_pawn_mat && prune_eval >= beta {
+            let r = if depth >= 6 { 3 } else { 2 } + ((prune_eval - beta) / 200).clamp(0, 2) as u8;
             let null_board = b.make_null_move(&self.tables);
             let score = -self.negamax(
                 &null_board,
@@ -638,7 +651,7 @@ impl Searcher {
                     if depth <= 3 && quiet_tried >= (4 + (depth as usize) * (depth as usize) * 2) {
                         continue;
                     }
-                    if depth <= 2 && static_eval + (depth as i32) * 120 <= alpha && legal_moves > 1 {
+                    if depth <= 2 && prune_eval + (depth as i32) * 120 <= alpha && legal_moves > 1 {
                         continue;
                     }
                 } else if m.is_capture() && !m.is_promotion() && depth <= 4 && legal_moves > 1 {
