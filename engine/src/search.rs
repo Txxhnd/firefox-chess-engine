@@ -326,6 +326,23 @@ impl Searcher {
             return alpha;
         }
 
+        // Hash cutoff at non-PV nodes: any stored entry comes from a deeper main search. Fail-hard, like the rest of quiescence.
+        if beta - alpha == 1 {
+            if let Some(tte) = self.tt_probe(b.hash) {
+                let mut s = tte.score as i32;
+                if s > MATE_SCORE - 100 {
+                    s -= ply as i32;
+                } else if s < -MATE_SCORE + 100 {
+                    s += ply as i32;
+                }
+                match tte.flag {
+                    TT_FLAG_LOWER | TT_FLAG_EXACT if s >= beta => return beta,
+                    TT_FLAG_UPPER | TT_FLAG_EXACT if s <= alpha => return alpha,
+                    _ => {}
+                }
+            }
+        }
+
         let in_chk = b.in_check(b.side, &self.tables);
 
         let mut stand_pat = -INF;
