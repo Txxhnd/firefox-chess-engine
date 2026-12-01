@@ -139,8 +139,46 @@ print("\\n".join(NETS))"""),
     ])
 
 
+def sprt_nb():
+    return notebook([
+        md(f"""# 4) SPRT test: is a change an improvement? (CPU runtime)
+
+**Runtime -> Change runtime type -> CPU** with **High-RAM** (all cores play games in parallel).
+
+Plays the engine at `DEV` (the candidate) against `BASE` (the baseline) with
+[fastchess](https://github.com/Disservin/fastchess) until the result is statistically clear:
+
+- **H1 accepted**: `DEV` is at least `ELO1` Elo better. Keep the change.
+- **H0 accepted**: `DEV` is not better than `ELO0`. Drop it.
+
+Both sides play with a fixed node budget per move, on openings from Stockfish's CC0 `8moves_v3` book.
+The log and all games are copied to `{DRIVE}/sprt/`. The same test runs locally with `engine/tools/sprt.sh`."""),
+        code("!nproc\n!lscpu | grep -E 'Model name|^CPU\\(s\\)'"),
+        MOUNT,
+        code("""# Rust toolchain (about 1 minute on a fresh runtime)
+!curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal > /dev/null
+os.environ["PATH"] = "/root/.cargo/bin:" + os.environ["PATH"]
+!cargo --version"""),
+        code("""# fastchess (Linux build of the release used locally)
+import glob, tarfile, urllib.request
+urllib.request.urlretrieve("https://github.com/Disservin/fastchess/releases/download/v1.8.3-alpha/fastchess-linux-x86-64.tar", "fc.tar")
+tarfile.open("fc.tar").extractall("fc")
+FASTCHESS = os.path.abspath(next(p for p in glob.glob("fc/**/fastchess", recursive=True) if os.path.isfile(p)))
+os.chmod(FASTCHESS, 0o755)
+!{FASTCHESS} --version"""),
+        md("Choose what to test. `DEV` and `BASE` can be a branch, tag or commit (e.g. `main`, `main~1`, `a1b2c3d`)."),
+        code("""DEV = "main"       # candidate
+BASE = "main~1"    # baseline
+NODES, ELO0, ELO1 = 60000, 0, 10
+!rm -rf firefox-chess-engine && git clone -q https://github.com/Txxhnd/firefox-chess-engine
+!cd firefox-chess-engine && git checkout -q {DEV} && echo DEV: $(git log --oneline -1) && echo BASE: $(git log --oneline -1 {BASE})"""),
+        code("""!cd firefox-chess-engine && FASTCHESS={FASTCHESS} SPRT_DIR=/content/sprt engine/tools/sprt.sh {BASE} {NODES} {ELO0} {ELO1} 2>&1 | grep --line-buffered -vE '^(Started|Finished) game|^Warning; Bestmove does not match'"""),
+        code("!mkdir -p {OUT}/sprt && cp /content/sprt/sprt-*.log /content/sprt/sprt-*.pgn {OUT}/sprt/ && ls -l {OUT}/sprt"),
+    ])
+
+
 if __name__ == "__main__":
-    for name, nb in [("colab_label.ipynb", label_nb()), ("colab_train.ipynb", train_nb()), ("colab_match.ipynb", match_nb())]:
+    for name, nb in [("colab_label.ipynb", label_nb()), ("colab_train.ipynb", train_nb()), ("colab_match.ipynb", match_nb()), ("colab_sprt.ipynb", sprt_nb())]:
         nb["cells"].insert(0, badge(name))
         path = os.path.join(HERE, name)
         json.dump(nb, open(path, "w"), indent=1)

@@ -171,7 +171,12 @@ Every strength claim below is backed by a measurement, and changes are accepted 
 
 ### How changes are tested
 
-- **Self-play A/B matches** (`selfplay`):
+- **SPRT** (`engine/tools/sprt.sh <base-commit>`, the main gate for any change):
+  - [fastchess](https://github.com/Disservin/fastchess) plays the working tree against an earlier commit, both built from source.
+  - 60,000 nodes per move, openings from Stockfish's CC0 `8moves_v3` book, all cores in parallel.
+  - The test stops as soon as the result is clear. **H1 accepted** means the change is at least `elo1` Elo better (default 10), so keep it. **H0 accepted** means it isn't, so drop it.
+  - Validation run, v9 against v8: **H1 accepted after 322 games, +96 ± 29 Elo**, 21 minutes on 4 cores.
+- **Self-play A/B matches** (`selfplay`), used for network and blend comparisons:
   - 200 balanced, distinct openings (Stockfish score within ±70 cp), each played with both colours.
   - 60,000 nodes per move at Level 6, opening book off.
   - Results are reported as Elo with a 95% interval computed over opening pairs.
@@ -269,6 +274,8 @@ The same two scripts run locally and in the Colab notebooks. They need `pip inst
   - About 400 positions/s on 8 cores, so 2M positions take about 80 minutes.
 - **`colab_train.ipynb`** (GPU runtime):
   - Trains 64-, 128- and 256-wide networks on all chunks plus the v8 data.
+- **`colab_sprt.ipynb`** (CPU runtime, High-RAM):
+  - Runs `sprt.sh` on Colab: set `DEV` and `BASE` to any branch, tag or commit. The log and games are saved to `sprt/` on Drive.
 - **`colab_match.ipynb`** (CPU runtime, High-RAM):
   - Clones this repo, builds the engine and plays every net in `nets/` against the embedded net (`tools/run_matches.py`).
   - Results are appended to `match_results.txt` on Drive. Speed must still be checked on the target machine with `bench`.
@@ -311,6 +318,7 @@ All binaries are in `engine/src/bin/`. Run them with `cargo run --release --mani
 | `sf_audit.py` | Stockfish ACPL and mistake report for a `sim_stockfish` log |
 | `colab_label.py` | Resumable Stockfish labeller: playouts from the openings, or a given FEN list |
 | `train_nnue_torch.py` | NNUE trainer (GPU or CPU), any hidden width |
+| `sprt.sh` | SPRT test of the working tree against an earlier commit with fastchess (stops when the result is clear) |
 | `run_matches.py` | Plays candidate nets against a baseline with `selfplay`, building an engine per hidden width |
 | `make_notebooks.py` | Rebuilds the notebooks from the scripts |
 | `build_variant.sh` | Builds `uci`/`bench`/`evalfit` with a different embedded network |
