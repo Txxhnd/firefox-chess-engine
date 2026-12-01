@@ -1,5 +1,5 @@
 //! Transposition table, histories and the iterative-deepening PVS search (`Searcher`).
-use crate::{board::*, book::*, eval::*, tables::*, types::*};
+use crate::{board::*, book::*, eval::*, nnue::*, tables::*, types::*};
 
 // ============================================================================
 // TRANSPOSITION TABLE (2-WAY AGING), CORRECTION HISTORY & SEARCH ENGINE (v5)
@@ -25,6 +25,8 @@ pub(crate) const DEFAULT_TT_BUCKETS: usize = 1 << 17; // 131,072 buckets x 2 slo
 pub(crate) const CORR_SIZE: usize = 1 << 14;          // 16,384 pawn-structure correction entries per side
 pub(crate) const CORR_SCALE: i32 = 256;
 pub(crate) const EVAL_CACHE_SIZE: usize = 1 << 16; // 65,536 x 16 B = 1 MB static-eval cache
+
+const ACC_PLIES: usize = 128; // > the deepest ply the search reaches (60)
 
 pub(crate) fn build_lmr_table() -> [[u8; 64]; 64] {
     let mut table = [[0u8; 64]; 64];
@@ -53,6 +55,9 @@ pub struct Searcher {
     capture_history: [[[[i32; 6]; 64]; 6]; 2], // [side][attacker][to][victim]
     countermoves: [[Move; 64]; 64],
     eval_stack: [i32; 64],
+    acc_stack: Vec<[i16; NNUE_HIDDEN]>, // NNUE accumulator per ply, filled lazily (see ensure_acc)
+    acc_valid: [bool; ACC_PLIES],
+    delta_stack: [NnueDelta; ACC_PLIES], // the move delta that produced the position at each ply
     search_path: [u64; 64],
     pub game_history: Vec<u64>,
     pub use_book: bool,
@@ -93,6 +98,9 @@ impl Searcher {
             capture_history: [[[[0; 6]; 64]; 6]; 2],
             countermoves: [[Move::default(); 64]; 64],
             eval_stack: [0; 64],
+            acc_stack: vec![[0; NNUE_HIDDEN]; ACC_PLIES],
+            acc_valid: [false; ACC_PLIES],
+            delta_stack: [NnueDelta::default(); ACC_PLIES],
             search_path: [0; 64],
             game_history: Vec::with_capacity(256),
             use_book: true,
@@ -197,16 +205,39 @@ impl Searcher {
     /// `evaluate_ext` memoised on the full 64-bit hash: eval is a pure function of the position
     /// plus (aggressive_mode, root_side), which are folded into the key as a salt.
     #[inline(always)]
-    fn static_eval(&mut self, b: &Board) -> i32 {
+    fn static_eval(&mut self, b: &Board, ply: usize) -> i32 {
         let salt = if self.aggressive_mode { 0x9E37_79B9_7F4A_7C15u64 ^ (self.root_side as u64 + 1) } else { 0 };
         let key = b.hash ^ salt;
-        let slot = &mut self.eval_cache[(key as usize) & (EVAL_CACHE_SIZE - 1)];
-        if slot.0 == key {
-            return slot.1;
+        let idx = (key as usize) & (EVAL_CACHE_SIZE - 1);
+        if self.eval_cache[idx].0 == key {
+            return self.eval_cache[idx].1;
         }
-        let ev = b.evaluate_ext(&self.tables, self.aggressive_mode, self.root_side);
-        *slot = (key, ev);
+        self.ensure_acc(ply);
+        let ev = b.evaluate_ext_acc(&self.tables, self.aggressive_mode, self.root_side, &self.acc_stack[ply]);
+        self.eval_cache[idx] = (key, ev);
         ev
+    }
+
+    /// Record the position entered at `ply`: its accumulator is now unknown until someone evaluates it.
+    #[inline(always)]
+    fn enter_ply(&mut self, b: &Board, ply: usize) {
+        if ply > 0 {
+            self.delta_stack[ply] = b.nnue_delta;
+            self.acc_valid[ply] = false;
+        }
+    }
+
+    /// Bring acc_stack[ply] up to date from the nearest valid ancestor (ply 0 is set at the root).
+    fn ensure_acc(&mut self, ply: usize) {
+        let mut from = ply;
+        while !self.acc_valid[from] {
+            from -= 1;
+        }
+        for i in from + 1..=ply {
+            let (done, rest) = self.acc_stack.split_at_mut(i);
+            apply_delta(&mut rest[0], &done[i - 1], &self.delta_stack[i], &self.tables);
+            self.acc_valid[i] = true;
+        }
     }
 
     #[inline(always)]
@@ -285,6 +316,7 @@ impl Searcher {
     }
 
     fn quiescence(&mut self, b: &Board, mut alpha: i32, beta: i32, ply: usize) -> i32 {
+        self.enter_ply(b, ply);
         self.nodes += 1;
         if (ply as u8) > self.seldepth {
             self.seldepth = ply.min(63) as u8;
@@ -298,7 +330,7 @@ impl Searcher {
 
         let mut stand_pat = -INF;
         if !in_chk {
-            let raw_ev = self.static_eval(b);
+            let raw_ev = self.static_eval(b, ply);
             stand_pat = self.adjust_eval_with_corrhist(b, raw_ev);
             if stand_pat >= beta {
                 return beta;
@@ -373,6 +405,7 @@ impl Searcher {
         prev_move: Move,
         excluded_move: Move,
     ) -> i32 {
+        self.enter_ply(b, ply);
         if ply > 0 {
             if b.halfmove >= 100 || self.is_repetition(b.hash, ply) {
                 if self.aggressive_mode {
@@ -441,7 +474,7 @@ impl Searcher {
         let raw_static_eval = if in_chk {
             -INF
         } else {
-            self.static_eval(b)
+            self.static_eval(b, ply)
         };
         let static_eval = if in_chk {
             -INF
@@ -803,6 +836,8 @@ impl Searcher {
             }
         };
 
+        self.acc_stack[0] = board.nnue_refresh(&self.tables);
+        self.acc_valid[0] = true;
         self.nodes = 0;
         self.stop_search = false;
         self.best_move = Move::default();

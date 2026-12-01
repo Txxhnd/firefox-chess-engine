@@ -21,7 +21,50 @@ pub struct Board {
     pub mg_pst: [i32; 2],
     pub eg_pst: [i32; 2],
     pub phase: i32,
-    pub nnue_acc: [i16; NNUE_HIDDEN],
+    pub(crate) nnue_delta: NnueDelta, // NNUE features changed by the move that produced this position
+}
+
+/// NNUE features added/removed by one move (none for a FEN root or a null move). The searcher keeps
+/// the accumulators on a per-ply stack and applies these lazily, only for positions it evaluates.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct NnueDelta {
+    pub(crate) adds: [u16; 2],
+    pub(crate) subs: [u16; 2],
+    pub(crate) na: u8,
+    pub(crate) ns: u8,
+}
+
+/// dst = src + delta, in one fused pass (i16 wrapping add/sub is order-independent).
+#[inline(always)]
+pub(crate) fn apply_delta(dst: &mut [i16; NNUE_HIDDEN], src: &[i16; NNUE_HIDDEN], d: &NnueDelta, tables: &Tables) {
+    let w = &tables.nnue.w1;
+    let (adds, subs) = (&d.adds[..d.na as usize], &d.subs[..d.ns as usize]);
+    match (adds, subs) {
+        (&[a], &[s]) => {
+            let (ra, rs) = (&w[a as usize], &w[s as usize]);
+            for j in 0..NNUE_HIDDEN {
+                dst[j] = src[j].wrapping_add(ra[j] as i16).wrapping_sub(rs[j] as i16);
+            }
+        }
+        (&[a], &[s1, s2]) => {
+            let (ra, r1, r2) = (&w[a as usize], &w[s1 as usize], &w[s2 as usize]);
+            for j in 0..NNUE_HIDDEN {
+                dst[j] = src[j].wrapping_add(ra[j] as i16).wrapping_sub(r1[j] as i16).wrapping_sub(r2[j] as i16);
+            }
+        }
+        (&[a1, a2], &[s1, s2]) => {
+            let (ra1, ra2, r1, r2) = (&w[a1 as usize], &w[a2 as usize], &w[s1 as usize], &w[s2 as usize]);
+            for j in 0..NNUE_HIDDEN {
+                dst[j] = src[j]
+                    .wrapping_add(ra1[j] as i16)
+                    .wrapping_add(ra2[j] as i16)
+                    .wrapping_sub(r1[j] as i16)
+                    .wrapping_sub(r2[j] as i16);
+            }
+        }
+        (&[], &[]) => *dst = *src,
+        _ => unreachable!("a move adds 1-2 and removes 1-2 pieces"),
+    }
 }
 
 impl Board {
@@ -40,16 +83,26 @@ impl Board {
             mg_pst: [0; 2],
             eg_pst: [0; 2],
             phase: 0,
-            nnue_acc: [0; NNUE_HIDDEN],
+            nnue_delta: NnueDelta { adds: [0; 2], subs: [0; 2], na: 0, ns: 0 },
         }
     }
 
-    fn add_piece_eval(&mut self, color: usize, piece: usize, sq: usize, tables: &Tables) {
-        let feat = self.pst_add(color, piece, sq);
-        let row = &tables.nnue.w1[feat];
-        for j in 0..NNUE_HIDDEN {
-            self.nnue_acc[j] = self.nnue_acc[j].wrapping_add(row[j] as i16);
+    /// The NNUE accumulator of this position computed from scratch (bias + one row per piece).
+    pub fn nnue_refresh(&self, tables: &Tables) -> [i16; NNUE_HIDDEN] {
+        let mut acc = tables.nnue.b1;
+        for color in 0..2 {
+            for piece in 0..6 {
+                let mut bb = self.pieces[color][piece];
+                while bb != 0 {
+                    let row = &tables.nnue.w1[(color * 6 + piece) * 64 + bb.trailing_zeros() as usize];
+                    bb &= bb - 1;
+                    for j in 0..NNUE_HIDDEN {
+                        acc[j] = acc[j].wrapping_add(row[j] as i16);
+                    }
+                }
+            }
         }
+        acc
     }
 
     /// PeSTO/phase part of placing a piece; returns its NNUE feature for `apply_nnue`.
@@ -71,42 +124,8 @@ impl Board {
         (color * 6 + piece) * 64 + sq
     }
 
-    /// One fused pass over the accumulator for a whole move (i16 wrapping add/sub is
-    /// order-independent, so this equals applying the rows one by one).
-    #[inline(always)]
-    fn apply_nnue(&mut self, adds: &[usize], subs: &[usize], tables: &Tables) {
-        let w = &tables.nnue.w1;
-        let acc = &mut self.nnue_acc;
-        match (adds, subs) {
-            (&[a], &[s]) => {
-                let (ra, rs) = (&w[a], &w[s]);
-                for j in 0..NNUE_HIDDEN {
-                    acc[j] = acc[j].wrapping_add(ra[j] as i16).wrapping_sub(rs[j] as i16);
-                }
-            }
-            (&[a], &[s1, s2]) => {
-                let (ra, r1, r2) = (&w[a], &w[s1], &w[s2]);
-                for j in 0..NNUE_HIDDEN {
-                    acc[j] = acc[j].wrapping_add(ra[j] as i16).wrapping_sub(r1[j] as i16).wrapping_sub(r2[j] as i16);
-                }
-            }
-            (&[a1, a2], &[s1, s2]) => {
-                let (ra1, ra2, r1, r2) = (&w[a1], &w[a2], &w[s1], &w[s2]);
-                for j in 0..NNUE_HIDDEN {
-                    acc[j] = acc[j]
-                        .wrapping_add(ra1[j] as i16)
-                        .wrapping_add(ra2[j] as i16)
-                        .wrapping_sub(r1[j] as i16)
-                        .wrapping_sub(r2[j] as i16);
-                }
-            }
-            _ => unreachable!("a move adds 1-2 and removes 1-2 pieces"),
-        }
-    }
-
     pub fn from_fen(fen: &str, tables: &Tables) -> Option<Self> {
         let mut b = Board::empty();
-        b.nnue_acc = tables.nnue.b1;
         let parts: Vec<&str> = fen.split_whitespace().collect();
         if parts.is_empty() {
             return None;
@@ -139,7 +158,7 @@ impl Board {
                 b.pieces[color][piece] |= 1u64 << sq;
                 b.occ[color] |= 1u64 << sq;
                 b.mailbox[sq] = piece as u8;
-                b.add_piece_eval(color, piece, sq, tables);
+                b.pst_add(color, piece, sq);
                 file += 1;
             }
         }
@@ -681,7 +700,12 @@ impl Board {
         if next.in_check(us, tables) {
             return None;
         }
-        next.apply_nnue(&adds[..na], &subs[..ns], tables);
+        next.nnue_delta = NnueDelta {
+            adds: [adds[0] as u16, adds[1] as u16],
+            subs: [subs[0] as u16, subs[1] as u16],
+            na: na as u8,
+            ns: ns as u8,
+        };
 
         next.side = them;
         next.hash ^= tables.zobrist_side;
@@ -705,6 +729,7 @@ impl Board {
         next.hash ^= tables.zobrist_ep[64];
         next.side = 1 - self.side;
         next.hash ^= tables.zobrist_side;
+        next.nnue_delta = NnueDelta::default();
         next
     }
 

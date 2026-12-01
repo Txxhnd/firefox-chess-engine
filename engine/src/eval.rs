@@ -195,9 +195,14 @@ impl Board {
     // RICH BITBOARD EVALUATION (With Optional Aggressive Berserker Mode!)
     // ========================================================================
 
-    #[inline]
+    /// NNUE score from scratch (tools and tests; the search uses its accumulator stack).
     pub fn evaluate_nnue(&self, tables: &Tables) -> i32 {
-        let sum = nnue_dot(&self.nnue_acc, &tables.nnue.w2) as i64 + tables.nnue.b2 as i64;
+        self.evaluate_nnue_acc(tables, &self.nnue_refresh(tables))
+    }
+
+    #[inline(always)]
+    pub(crate) fn evaluate_nnue_acc(&self, tables: &Tables, acc: &[i16; NNUE_HIDDEN]) -> i32 {
+        let sum = nnue_dot(acc, &tables.nnue.w2) as i64 + tables.nnue.b2 as i64;
         let white_cp = ((sum * 400) >> 18) as i32;
         if self.side == WHITE { white_cp } else { -white_cp }
     }
@@ -207,11 +212,16 @@ impl Board {
         self.evaluate_ext(tables, false, self.side)
     }
 
+    /// Full evaluation with the accumulator computed from scratch (tools, book and Level 1 paths).
+    pub fn evaluate_ext(&self, tables: &Tables, aggressive: bool, root_side: usize) -> i32 {
+        self.evaluate_ext_acc(tables, aggressive, root_side, &self.nnue_refresh(tables))
+    }
+
     // Kept out of line: inlining the whole eval into negamax/quiescence costs ~20% NPS.
     #[inline(never)]
-    pub fn evaluate_ext(&self, tables: &Tables, aggressive: bool, root_side: usize) -> i32 {
+    pub(crate) fn evaluate_ext_acc(&self, tables: &Tables, aggressive: bool, root_side: usize, acc: &[i16; NNUE_HIDDEN]) -> i32 {
         let hce_score = self.evaluate_hce(tables, aggressive, root_side);
-        let nnue_score = self.evaluate_nnue(tables);
+        let nnue_score = self.evaluate_nnue_acc(tables, acc);
 
         // Hybrid NNUE + HCE blend; nnue_pct = NNUE share in percent [normal, aggressive]
         let p = tables.nnue_pct[aggressive as usize];

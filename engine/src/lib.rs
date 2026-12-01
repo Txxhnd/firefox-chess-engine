@@ -112,8 +112,10 @@ mod tests {
         assert!(up_q_nnue > 300, "Up-Queen NNUE eval too low: {}", up_q_nnue);
 
         // Verify incremental accumulator stays 100% bit-exact after moves + captures + castling
+        // (quiet moves, captures, castling, en passant): delta-updated == recomputed from scratch
         let mut b = start;
-        let moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f6e4"];
+        let mut acc = b.nnue_refresh(&tables);
+        let moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f6e4", "d2d4", "d7d5", "d4e5", "f7f5", "e5f6"];
         for uci in moves {
             let m = b
                 .legal_moves(&tables)
@@ -121,8 +123,9 @@ mod tests {
                 .find(|mv| mv.to_uci() == uci)
                 .expect(uci);
             b = b.make_move(m, &tables).unwrap();
+            let prev = acc;
+            apply_delta(&mut acc, &prev, &b.nnue_delta, &tables);
+            assert_eq!(acc, b.nnue_refresh(&tables), "NNUE delta drifted after {uci}");
         }
-        let fresh = Board::from_fen(&b.to_fen(5), &tables).unwrap();
-        assert_eq!(b.nnue_acc, fresh.nnue_acc, "Incremental NNUE accumulator drifted!");
     }
 }
