@@ -44,6 +44,7 @@ cp "$engine/target/release/uci" "$work/dev_uci"
 
 stamp=$(date +%Y%m%d-%H%M%S)
 echo "SPRT dev vs base $base_sha | nodes=$nodes elo0=$elo0 elo1=$elo1 | concurrency $conc | log: $work/sprt-$stamp.log"
+cd "$work"   # fastchess writes config.json (its resume state) into the current folder
 "$fastchess" \
     -engine cmd="$work/dev_uci" name=dev \
     -engine cmd="$work/base_uci" name="base-$base_sha" \
