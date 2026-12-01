@@ -99,15 +99,15 @@
           </label>
           <label>Lvl
             <select class="rw-select" id="rw-depth-select">
-              <option value="1">1 (~1000 Elo)</option>
-              <option value="2">2 (~1850 Elo)</option>
-              <option value="3">3 (~2050 Elo)</option>
-              <option value="4">4 (~2250 CM)</option>
-              <option value="5">5 (~2450 IM)</option>
-              <option value="6" selected>6 (~2600 GM)</option>
-              <option value="7">7 (~2680 GM)</option>
-              <option value="8">8 (~2740 SGM)</option>
-              <option value="9">9 (~2800 Max)</option>
+              <option value="1">1 (Beginner)</option>
+              <option value="2">2 (Casual)</option>
+              <option value="3">3 (Intermediate)</option>
+              <option value="4">4 (Advanced)</option>
+              <option value="5">5 (Strong)</option>
+              <option value="6" selected>6 (Very strong)</option>
+              <option value="7">7 (Expert)</option>
+              <option value="8">8 (Elite)</option>
+              <option value="9">9 (Max)</option>
               <option value="10">10 (🔥 Aggressive)</option>
             </select>
           </label>

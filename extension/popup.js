@@ -12,15 +12,15 @@ const sandboxResult = document.getElementById("sandboxResult");
 const presetBtns = document.querySelectorAll(".preset-btn");
 
 const ELO_LABELS = {
-  1: "1 (~1000 Elo)",
-  2: "2 (~1850 Elo)",
-  3: "3 (~2050 Elo)",
-  4: "4 (~2250 CM)",
-  5: "5 (~2450 IM)",
-  6: "6 (~2600 GM)",
-  7: "7 (~2680 GM)",
-  8: "8 (~2740 SGM)",
-  9: "9 (~2800 Max)",
+  1: "1 (Beginner)",
+  2: "2 (Casual)",
+  3: "3 (Intermediate)",
+  4: "4 (Advanced)",
+  5: "5 (Strong)",
+  6: "6 (Very strong)",
+  7: "7 (Expert)",
+  8: "8 (Elite)",
+  9: "9 (Max)",
   10: "10 (🔥 Aggressive)"
 };
 
