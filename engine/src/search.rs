@@ -774,17 +774,21 @@ impl Searcher {
         best_score
     }
 
-    fn extract_pv(&self, root: &Board, max_len: usize) -> Vec<Move> {
+    /// PV from the hash table, starting with `first` (the move actually played) so the two never disagree.
+    fn extract_pv(&self, root: &Board, first: Move, max_len: usize) -> Vec<Move> {
         let mut pv = Vec::new();
         let mut curr = *root;
         let mut visited = Vec::new();
 
-        for _ in 0..max_len {
-            let entry = match self.tt_probe(curr.hash) {
-                Some(e) if e.best_move.0 != 0 => e,
-                _ => break,
+        for i in 0..max_len.max(1) {
+            let m = if i == 0 && first.0 != 0 {
+                first
+            } else {
+                match self.tt_probe(curr.hash) {
+                    Some(e) if e.best_move.0 != 0 => e.best_move,
+                    _ => break,
+                }
             };
-            let m = entry.best_move;
             if !curr.legal_moves(&self.tables).contains(&m) {
                 break;
             }
@@ -1039,7 +1043,7 @@ impl Searcher {
             }
         }
 
-        let pv_moves = self.extract_pv(&board, self.completed_depth as usize);
+        let pv_moves = self.extract_pv(&board, self.best_move, self.completed_depth as usize);
         let pv_strs: Vec<String> = pv_moves.iter().map(|m| m.to_uci()).collect();
         self.pv_string = pv_strs.join(" ");
 
