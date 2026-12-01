@@ -34,7 +34,7 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 1.2 | ❌ **Fix "improving"** when the position two plies back was in check (its stored eval is stale) | Correctness of RFP/LMR inputs |
 | 1.3 | **History pruning:** skip late quiet moves with very negative history at low depth | One of the larger gains in engines at this level |
 | 1.4 | ✅ **Mate-distance pruning** | Tiny code, avoids wasted search in mating lines |
-| 1.5 | **Negative singular extensions** (reduce the TT move's rivals when it's clearly singular) | Complements the existing +1 extension |
+| 1.5 | ❌ **Negative singular extensions** (search the TT move one ply shallower when it isn't singular but its score already beats beta) | Complements the existing +1 extension |
 | 1.6 | **ProbCut** | Prunes captures that clearly beat beta at reduced depth |
 | 1.7 | ✅ **Hash-table probe in quiescence** | Fewer repeated captures searches |
 | — | Continuation history | **Rejected for now** (2 versions, ~1,000 games, −9 ± 21). Patch kept. Retry once the search reaches deeper, together with 1.3. |
@@ -102,3 +102,4 @@ Each is 20–100 lines in `engine/src/search.rs` and one SPRT. Do them in this o
 | 2026-12-01 | 1.2 "Improving" skips a stale in-check eval (fall back to 4 plies) | SPRT `20000 0 10` (Colab) | H0, −3.9 ± 8.1, 3,390 games | Rejected; branch `phase1/improving` kept |
 | 2026-12-01 | 1.4 Mate-distance pruning | SPRT `20000 0 10` (Colab) | H1, +2.7 ± 2.1, 5,458 games (92% of game pairs identical) | Kept |
 | 2026-12-01 | 1.7 Hash-table cutoff in quiescence (non-PV) | SPRT `20000 0 10` (Colab) | H1, +9.9 ± 7.7, 4,248 games | Kept |
+| 2026-12-01 | 1.5 Negative singular extension (TT move −1 ply when not singular and TT score ≥ beta) | SPRT `20000 0 10` (Colab) | H0, −3.0 ± 7.9, 3,940 games | Rejected; branch `phase1/neg-singular` kept |
