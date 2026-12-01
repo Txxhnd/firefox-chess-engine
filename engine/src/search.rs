@@ -712,7 +712,7 @@ impl Searcher {
                         for q_idx in 0..quiet_tried.saturating_sub(1) {
                             let qm = quiets_searched[q_idx];
                             let qh = &mut self.history[b.side][qm.from()][qm.to()];
-                            *qh -= bonus - (*qh * bonus) / 16384;
+                            *qh -= bonus + (*qh * bonus) / 16384; // gravity: saturates at -16384
                         }
 
                         if prev_move.0 != 0 {
