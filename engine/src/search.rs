@@ -669,6 +669,14 @@ impl Searcher {
                     if depth <= 2 && prune_eval + (depth as i32) * 120 <= alpha && legal_moves > 1 {
                         continue;
                     }
+                    // History pruning: skip quiet moves that keep failing low, except killers.
+                    if depth <= 3
+                        && legal_moves > 1
+                        && self.history[b.side][m.from()][m.to()] < -250 * (depth as i32)
+                        && (ply >= 64 || (self.killers[ply][0] != m && self.killers[ply][1] != m))
+                    {
+                        continue;
+                    }
                 } else if m.is_capture() && !m.is_promotion() && depth <= 4 && legal_moves > 1 {
                     // Main-Search SEE Pruning for clearly losing captures
                     let see_threshold = -90 * (depth as i32);
